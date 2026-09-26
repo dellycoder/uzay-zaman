@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bükülen Uzay-Zaman</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --void: #04060c;
+    --panel: rgba(9, 13, 24, 0.78);
+    --panel-edge: rgba(120, 170, 255, 0.16);
+    --ink: #e2e9f6;
+    --muted: #8d9ab2;
+    --field: #5cc8ff;
+    --field-deep: #1d4fa8;
+    --dilate: #ffb061;
+    --hot: #fff1dc;
+    --ctl: rgba(120, 170, 255, 0.10);
+    --ctl-on: rgba(92, 200, 255, 0.22);
+    --display: "Unbounded", "Segoe UI", system-ui, sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--void);
+    color: var(--ink);
+    font: 14px/1.5 var(--body);
+    overflow: hidden;
+  }
+  #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .panel {
+    position: fixed;
+    left: 16px;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    width: 320px;
+    max-height: calc(100% - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 18px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 2;
+  }
+  .panel header { display: flex; flex-direction: column; gap: 6px; }
+  .eyebrow {
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--field);
+  }
+  h1 {
+    margin: 0;
+    font: 700 21px/1.15 var(--display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .lede { margin: 0; color: var(--muted); font-size: 13px; }
+
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .group-title {
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--ctl); padding: 4px; border-radius: 10px; }
+  .seg button {
+    appearance: none; border: 0; border-radius: 7px; padding: 8px 4px;
+    background: transparent; color: var(--muted);
+    font: 500 12.5px/1.2 var(--body); cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--ctl-on); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(92, 200, 255, 0.45); }
+
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 8px; }
+  .row label { font-size: 13px; }
+  .row output { font: 500 12.5px/1 var(--mono); color: var(--field); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--field); margin: 2px 0 4px; }
+
+  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .toggles label { display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+  .toggles input { accent-color: var(--field); width: 15px; height: 15px; margin: 0; }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .btn {
+    appearance: none; cursor: pointer;
+    border: 1px solid var(--panel-edge); border-radius: 9px;
+    background: var(--ctl); color: var(--ink);
+    padding: 9px 10px; font: 500 13px/1.2 var(--body); text-align: left;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .btn small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+  .btn.primary { grid-column: 1 / -1; background: linear-gradient(90deg, rgba(29, 79, 168, 0.55), rgba(92, 200, 255, 0.28)); border-color: rgba(92, 200, 255, 0.5); }
+  .btn:hover { border-color: rgba(92, 200, 255, 0.6); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--field); outline-offset: 2px; }
+
+  .readout {
+    display: grid; grid-template-columns: 1fr auto; gap: 5px 12px;
+    font-size: 12.5px; padding-top: 12px; border-top: 1px solid var(--panel-edge);
+  }
+  .readout dt { color: var(--muted); }
+  .readout dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+  .legend {
+    position: fixed; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px));
+    width: 290px; z-index: 2;
+    background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 14px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+    font-size: 12.5px; color: var(--muted);
+  }
+  .legend p { margin: 0; }
+  .legend strong { color: var(--ink); font-weight: 600; }
+  .ramp { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #12296b, #3399ff, #5cc8ff 45%, #ffa850 78%, #fff1dc); }
+  .ramp-labels { display: flex; justify-content: space-between; font: 11px/1 var(--mono); }
+  .explain { display: flex; flex-direction: column; gap: 8px; }
+  .explain h2 { margin: 0; font: 500 12px/1.2 var(--display); color: var(--ink); letter-spacing: 0.01em; }
+
+  .status {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 2; padding: 8px 14px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--panel-edge);
+    font: 500 12px/1.2 var(--mono); color: var(--ink);
+    white-space: nowrap; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis;
+    transition: opacity .4s;
+  }
+  .status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--dilate); margin-right: 8px; vertical-align: 1px; }
+
+  .fab {
+    display: none; position: fixed; z-index: 3;
+    right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--panel-edge); background: var(--panel); color: var(--ink);
+    border-radius: 999px; padding: 10px 16px; font: 500 13px/1 var(--body); cursor: pointer;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .loading {
+    position: fixed; inset: 0; display: grid; place-items: center; z-index: 5;
+    background: var(--void); color: var(--muted); font: 500 13px/1 var(--mono); letter-spacing: 0.1em;
+    transition: opacity .6s;
+  }
+
+  @media (max-width: 980px) {
+    .legend { display: none; }
+  }
+  @media (max-width: 640px) {
+    .panel {
+      left: 16px; right: 16px; width: auto; top: auto;
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+      max-height: 52%;
+    }
+    .panel.collapsed { display: none; }
+    .fab { display: block; }
+    .status { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Dünya çevresinde bükülen uzay-zamanın üç boyutlu simülasyonu"></canvas>
+<div class="loading" id="loading">Uzay-zaman ızgarası hazırlanıyor…</div>
+
+<aside class="panel" id="panel">
+  <header>
+    <span class="eyebrow">Genel görelilik · simülasyon</span>
+    <h1>Bükülen Uzay-Zaman</h1>
+    <p class="lede">Dünya'nın kütlesi çevresindeki uzayı her yönden kendine doğru büker. Sürükleyerek döndür, tekerlekle yakınlaş.</p>
+  </header>
+
+  <div class="group">
+    <span class="group-title">Görünüm</span>
+    <div class="seg" role="group" aria-label="Görünüm">
+      <button type="button" id="mode3d" data-mode="3d" aria-pressed="true">3B hacim</button>
+      <button type="button" id="mode2d" data-mode="2d" aria-pressed="false">2B levha</button>
+      <button type="button" id="modeBoth" data-mode="both" aria-pressed="false">İkisi</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="row"><label for="mass">Kütle</label><output id="massOut">1.00 × Dünya</output></div>
+    <input type="range" id="mass" min="0" max="2.5" step="0.01" value="1">
+    <div class="row"><label for="density">Izgara yoğunluğu</label><output id="densityOut">13³</output></div>
+    <input type="range" id="density" min="0" max="3" step="1" value="1">
+    <div class="row"><label for="speed">Zaman hızı</label><output id="speedOut">1.0×</output></div>
+    <input type="range" id="speed" min="0" max="3" step="0.1" value="1">
+  </div>
+
+  <div class="group">
+    <span class="group-title">Katmanlar</span>
+    <div class="toggles">
+      <label><input type="checkbox" id="tMoon" checked> Ay</label>
+      <label><input type="checkbox" id="tFlow" checked> Akış darbeleri</label>
+      <label><input type="checkbox" id="tSlice"> Sadece kesit</label>
+      <label><input type="checkbox" id="tRotate" checked> Otomatik dönüş</label>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn primary" id="bForm">Yerçekiminin oluşumunu izle<small>Kütle belirir, bükülme ışık hızında yayılır</small></button>
+    <button type="button" class="btn" id="bSat">Uydu fırlat<small>Bükülmüş uzayda yörünge</small></button>
+    <button type="button" class="btn" id="bLight">Işık gönder<small>Işık da bükülmeyi izler</small></button>
+  </div>
+
+  <dl class="readout">
+    <dt>Yüzey yerçekimi</dt><dd id="rG">9.81 m/s²</dd>
+    <dt>Kaçış hızı</dt><dd id="rV">11.19 km/s</dd>
+    <dt>Yüzeyde saat gecikmesi</dt><dd id="rT">21.9 ms / yıl</dd>
+    <dt>Uzaydaki cisimler</dt><dd id="rN">0</dd>
+  </dl>
+</aside>
+
+<aside class="legend" aria-label="Açıklama">
+  <div class="explain">
+    <h2>Renk: zamanın akış hızı</h2>
+    <div class="ramp" aria-hidden="true"></div>
+    <div class="ramp-labels"><span>normal</span><span>en yavaş</span></div>
+    <p>Kütleye yaklaştıkça saatler yavaşlar. Turuncu bölgelerde zaman, uzak uzaya göre daha yavaş akar.</p>
+  </div>
+  <div class="explain">
+    <h2>2B levha neden eksik?</h2>
+    <p>Lastik levha modeli uzayın tek bir dilimini gösterir ve "aşağı" diye bir yön uydurur. Gerçekte bükülme <strong>her yönden</strong>, Dünya'nın merkezine doğrudur. 3B ızgarada çizgilerin Dünya'ya doğru sıkıştığını görürsün.</p>
+  </div>
+  <div class="explain">
+    <h2>Yerçekimi nasıl oluşur?</h2>
+    <p>Kütle, uzay-zamanın geometrisini değiştirir. Serbest cisimler bu geometrideki en düz yolu izler; bize bu, <strong>düşmek</strong> gibi görünür. Kütledeki bir değişiklik ise anında değil, ışık hızıyla yayılan bir dalga olarak hissedilir.</p>
+  </div>
+  <p style="font-size:11.5px">Ölçekler temsilidir; bükülme görünür olsun diye milyarlarca kat abartıldı.</p>
+</aside>
+
+<div class="status" id="status" style="opacity:0"><span class="dot"></span><span id="statusText"></span></div>
+<button type="button" class="fab" id="fab" aria-controls="panel" aria-expanded="true">Kontroller</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ------------------------------------------------------------------
+  // Sabitler (sahne birimleri). Dünya yarıçapı = 1.5 birim.
+  // ------------------------------------------------------------------
+  const R_EARTH = 1.5;
+  const R_MOON = 0.42;
+  const MOON_ORBIT = 7.5;
+  const GRID_HALF = 12;            // 3B kafesin yarı genişliği
+  const SHEET_HALF = 17;           // 2B levhanın yarı genişliği
+  const WAVE_SPEED = 7.0;          // "ışık hızı" (görsel olarak yavaşlatılmış)
+  const GM_PER_MASS = 30.0;        // cisim dinamiği için
+  const LIGHT_SPEED = 14.0;
+  const DENSITIES = [9, 13, 17, 23];
+
+  // 2B levha parametreleri (GLSL ile aynı olmalı)
+  const SHEET_FAR = 0.69, SHEET_D = 5.5, SHEET_A = 2.4, MOON_SHEET_D = 0.28, MOON_SHEET_A = 0.7;
+
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------
+  // Renderer / sahne
+  // ------------------------------------------------------------------
+  const canvas = document.getElementById('scene');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x04060c, 1);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
+  camera.position.set(21, 10.5, 26);
+
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.minDistance = 4;
+  controls.maxDistance = 70;
+  controls.autoRotate = !reduceMotion;
+  controls.autoRotateSpeed = 0.35;
+  controls.target.set(0, -0.3, 0);
+
+  const composer = new THREE.EffectComposer(renderer);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.7, 0.4, 0.45);
+  composer.addPass(bloom);
+
+  const sunDir = new THREE.Vector3(1, 0.35, 0.55).normalize();
+  const sun = new THREE.DirectionalLight(0xfff3e6, 1.25);
+  sun.position.copy(sunDir).multiplyScalar(50);
+  scene.add(sun);
+  scene.add(new THREE.AmbientLight(0x1c2740, 0.55));
+
+  // ------------------------------------------------------------------
+  // Prosedürel gürültü (Dünya ve Ay dokuları için)
+  // ------------------------------------------------------------------
+  function hash3(x, y, z, seed) {
+    let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177) ^ Math.imul(seed, 2246822519);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967295;
+  }
+  function vnoise(x, y, z, seed) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const xf = x - xi, yf = y - yi, zf = z - zi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+    const c000 = hash3(xi, yi, zi, seed), c100 = hash3(xi + 1, yi, zi, seed);
+    const c010 = hash3(xi, yi + 1, zi, seed), c110 = hash3(xi + 1, yi + 1, zi, seed);
+    const c001 = hash3(xi, yi, zi + 1, seed), c101 = hash3(xi + 1, yi, zi + 1, seed);
+    const c011 = hash3(xi, yi + 1, zi + 1, seed), c111 = hash3(xi + 1, yi + 1, zi + 1, seed);
+    const x00 = c000 + (c100 - c000) * u, x10 = c010 + (c110 - c010) * u;
+    const x01 = c001 + (c101 - c001) * u, x11 = c011 + (c111 - c011) * u;
+    const y0 = x00 + (x10 - x00) * v, y1 = x01 + (x11 - x01) * v;
+    return y0 + (y1 - y0) * w;
+  }
+  function fbm(x, y, z, oct, seed) {
+    let a = 0.5, f = 1, s = 0, n = 0;
+    for (let i = 0; i < oct; i++) { s += a * vnoise(x * f, y * f, z * f, seed + i * 17); n += a; a *= 0.5; f *= 2.03; }
+    return s / n;
+  }
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const sstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+  function makeEarthTextures() {
+    const W = 1024, H = 512;
+    const cMap = document.createElement('canvas'); cMap.width = W; cMap.height = H;
+    const cSpec = document.createElement('canvas'); cSpec.width = W; cSpec.height = H;
+    const cCloud = document.createElement('canvas'); cCloud.width = W; cCloud.height = H;
+    const gM = cMap.getContext('2d'), gS = cSpec.getContext('2d'), gC = cCloud.getContext('2d');
+    const iM = gM.createImageData(W, H), iS = gS.createImageData(W, H), iC = gC.createImageData(W, H);
+    const deepSea = [8, 30, 74], sea = [18, 72, 138], shelf = [40, 120, 170];
+    const green = [48, 98, 44], forest = [30, 70, 36], desert = [188, 158, 102], rock = [120, 100, 80], ice = [236, 242, 248];
+    for (let j = 0; j < H; j++) {
+      const lat = (0.5 - j / H) * Math.PI;
+      const cl = Math.cos(lat), sl = Math.sin(lat);
+      for (let i = 0; i < W; i++) {
+        const lon = (i / W) * Math.PI * 2;
+        const x = cl * Math.cos(lon), y = sl, z = cl * Math.sin(lon);
+        const h = fbm(x * 1.7 + 3.1, y * 1.7, z * 1.7, 6, 11);
+        const moist = fbm(x * 2.4, y * 2.4 + 7.7, z * 2.4, 4, 71);
+        const al = Math.abs(lat) / (Math.PI / 2);
+        let col, spec;
+        const shore = 0.515;
+        if (h < shore) {
+          col = mixc(deepSea, sea, sstep(0.32, 0.49, h));
+          col = mixc(col, shelf, sstep(0.49, shore, h) * 0.8);
+          spec = 150;
+        } else {
+          const e = sstep(shore, 0.72, h);
+          col = mixc(green, forest, sstep(0.45, 0.65, moist));
+          const dry = sstep(0.52, 0.38, moist) * (1 - sstep(0.35, 0.6, al));
+          col = mixc(col, desert, dry);
+          col = mixc(col, rock, sstep(0.35, 0.9, e));
+          spec = 12;
+        }
+        const iceT = sstep(0.8, 0.88, al + (h - 0.5) * 0.25);
+        col = mixc(col, ice, iceT);
+        spec = spec * (1 - iceT) + 40 * iceT;
+        const k = (j * W + i) * 4;
+        iM.data[k] = col[0]; iM.data[k + 1] = col[1]; iM.data[k + 2] = col[2]; iM.data[k + 3] = 255;
+        iS.data[k] = iS.data[k + 1] = iS.data[k + 2] = spec; iS.data[k + 3] = 255;
+        const c = fbm(x * 3.2 + 11, y * 5.5, z * 3.2 - 4, 5, 301);
+        const band = 0.55 + 0.45 * Math.abs(Math.sin(lat * 3.0));
+        const a = sstep(0.5, 0.72, c * band + 0.08) * 235;
+        iC.data[k] = iC.data[k + 1] = iC.data[k + 2] = 255; iC.data[k + 3] = a;
+      }
+    }
+    gM.putImageData(iM, 0, 0); gS.putImageData(iS, 0, 0); gC.putImageData(iC, 0, 0);
+    const tMap = new THREE.CanvasTexture(cMap); tMap.encoding = THREE.sRGBEncoding;
+    const tSpec = new THREE.CanvasTexture(cSpec);
+    const tCloud = new THREE.CanvasTexture(cCloud);
+    [tMap, tSpec, tCloud].forEach(t => { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); });
+    return { tMap, tSpec, tCloud };
+  }
+
+  function makeMoonTexture() {
+    const W = 512, H = 256;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); const img = g.createImageData(W, H);
+    const craters = [];
+    for (let n = 0; n < 70; n++) {
+      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+      craters.push([s * Math.cos(th), u, s * Math.sin(th), 0.03 + Math.pow(Math.random(), 3) * 0.22]);
+    }
+    for (let j = 0; j < H; j++) {
+      const lat = (0.5 - j / H) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+      for (let i = 0; i < W; i++) {
+        const lon = (i / W) * Math.PI * 2;
+        const x = cl * Math.cos(lon), y = sl, z = cl * Math.sin(lon);
+        let v = 0.42 + 0.35 * fbm(x * 3, y * 3, z * 3, 5, 901);
+        const mare = sstep(0.55, 0.62, fbm(x * 1.3 + 2, y * 1.3, z * 1.3, 3, 77));
+        v -= mare * 0.16;
+        for (const cr of craters) {
+          const d = Math.hypot(x - cr[0], y - cr[1], z - cr[2]) / cr[3];
+          if (d < 1.25) v += (d < 1 ? -0.1 * (1 - d * d) : 0.08 * (1.25 - d) * 4 * (d - 1));
+        }
+        const k = (j * W + i) * 4, q = Math.max(0, Math.min(255, v * 255));
+        img.data[k] = q; img.data[k + 1] = q * 0.98; img.data[k + 2] = q * 0.95; img.data[k + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  }
+
+  // ------------------------------------------------------------------
+  // Paylaşılan uniform'lar: kütle, dalga cephesi, Ay konumu, zaman
+  // ------------------------------------------------------------------
+  const U = {
+    uTime: { value: 0 },
+    uForm: { value: 1000 },      // bükülme dalgasının ulaştığı yarıçap
+    uMOld: { value: 0 },         // dalga cephesinin dışındaki (eski) kütle
+    uMNew: { value: 0 },         // dalga cephesinin içindeki (yeni) kütle
+    uWave: { value: 0 },         // kütleçekim dalgası genliği
+    uFlow: { value: 1 },
+    uP1: { value: new THREE.Vector3(MOON_ORBIT, 0, 0) },
+    uM1: { value: 1 },           // Ay'ın bükülmedeki payı (0 ya da 1)
+    uSlice: { value: 0 },
+    uOpacity3: { value: 1 },
+    uOpacity2: { value: 0 },
+    uSheetLift: { value: 0 }
+  };
+
+  const GLSL_PAL = `
+    vec3 pal(float t){
+      vec3 c0 = vec3(0.05, 0.12, 0.38);
+      vec3 c1 = vec3(0.16, 0.55, 1.00);
+      vec3 c2 = vec3(1.00, 0.60, 0.26);
+      vec3 c3 = vec3(1.00, 0.94, 0.84);
+      vec3 c = mix(c0, c1, smoothstep(0.0, 0.32, t));
+      c = mix(c, c2, smoothstep(0.38, 0.85, t));
+      c = mix(c, c3, smoothstep(0.95, 1.5, t));
+      return c;
+    }
+  `;
+  const GLSL_COMMON = `
+    uniform float uTime, uForm, uMOld, uMNew, uWave, uFlow, uM1;
+    uniform vec3 uP1;
+    float frontF(float r){ return 1.0 - smoothstep(uForm - 2.0, uForm, r); }
+    float massAt(float r){ return mix(uMOld, uMNew, frontF(r)); }
+    float ripple(float r){ float x = r - uForm; return uWave * exp(-x * x / 1.8) * sin(x * 3.0); }
+  `;
+
+  // --- 3B hacimsel kafes: her nokta kütle merkezine doğru çekilir ---
+  const VERT_3D = GLSL_COMMON + GLSL_PAL + `
+    uniform float uSlice, uHalf;
+    attribute float aCentral;
+    varying float vPot; varying float vAlpha; varying float vPulse;
+    const float A0 = 3.2;
+    const float K0 = 4.0;
+    const float A1 = 1.3;
+    const float K1 = 0.5;
+    void main(){
+      vec3 p = position;
+      float r = length(p) + 1e-4;
+      float m = massAt(r);
+      float s = m * K0 * r * A0 / ((r + A0) * (r + A0));
+      s += ripple(r) * 0.9;
+      s = min(s, r * 0.97);
+      vec3 q = p - p / r * s;
+
+      vec3 d1 = q - uP1; float r1 = length(d1) + 1e-4;
+      float s1 = uM1 * K1 * r1 * A1 / ((r1 + A1) * (r1 + A1));
+      s1 = min(s1, r1 * 0.9);
+      q -= d1 / r1 * s1;
+
+      float rq = length(q);
+      vPot = m * 2.1 / max(rq, 1.5) + uM1 * 0.28 / max(r1 - s1, 0.45);
+      vPulse = uFlow * pow(0.5 + 0.5 * sin(rq * 1.7 + uTime * 2.6), 14.0) * smoothstep(12.0, 3.0, rq) * min(m, 1.5);
+
+      float edge = max(max(abs(p.x), abs(p.y)), abs(p.z));
+      float a = 1.0 - smoothstep(uHalf * 0.5, uHalf, edge);
+      a *= mix(1.0, aCentral, uSlice);
+      a *= mix(0.22, 1.0, smoothstep(13.0, 2.5, rq));
+      a *= mix(1.0, 1.8, aCentral * (1.0 - uSlice));
+      vAlpha = a;
+
+      vec4 mv = modelViewMatrix * vec4(q, 1.0);
+      gl_Position = projectionMatrix * mv;
+    }
+  `;
+  const FRAG_3D = `
+    uniform float uOpacity3;
+    varying float vPot; varying float vAlpha; varying float vPulse;
+    ` + GLSL_PAL + `
+    void main(){
+      float t = clamp(vPot, 0.0, 1.6);
+      vec3 c = pal(t) * (0.16 + 0.75 * t) + vec3(0.35, 0.8, 1.0) * vPulse * 0.45;
+      gl_FragColor = vec4(c * vAlpha * uOpacity3, 1.0);
+    }
+  `;
+
+  // --- 2B levha: klasik "lastik çarşaf" gösterimi ---
+  const VERT_2D = GLSL_COMMON + GLSL_PAL + `
+    uniform float uHalf, uSheetLift;
+    varying float vPot; varying float vAlpha; varying float vPulse;
+    const float FAR = ${SHEET_FAR.toFixed(3)};
+    const float D = ${SHEET_D.toFixed(3)};
+    const float A = ${SHEET_A.toFixed(3)};
+    const float MD = ${MOON_SHEET_D.toFixed(3)};
+    const float MA = ${MOON_SHEET_A.toFixed(3)};
+    const float RE = ${R_EARTH.toFixed(3)};
+    void main(){
+      vec3 p = position;
+      float r = length(p.xz);
+      float m = massAt(r);
+      float y = FAR - D * m / sqrt(r * r + A * A) + ripple(r) * 0.55;
+      vec2 d1 = p.xz - uP1.xz;
+      float r1 = length(d1);
+      y -= uM1 * MD / sqrt(r1 * r1 + MA * MA) * MA;
+      if (r < RE) y = min(y, -sqrt(RE * RE - r * r) - 0.05);
+      y += uSheetLift;
+      vec3 q = vec3(p.x, y, p.z);
+
+      vPot = m * 2.1 / max(r, 1.5) + uM1 * 0.28 / max(r1, 0.45);
+      vPulse = uFlow * pow(0.5 + 0.5 * sin(r * 1.7 + uTime * 2.6), 14.0) * smoothstep(12.0, 3.0, r) * min(m, 1.5);
+      vAlpha = 1.0 - smoothstep(uHalf * 0.55, uHalf, max(abs(p.x), abs(p.z)));
+
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0);
+    }
+  `;
+  const FRAG_2D = `
+    uniform float uOpacity2;
+    varying float vPot; varying float vAlpha; varying float vPulse;
+    ` + GLSL_PAL + `
+    void main(){
+      float t = clamp(vPot, 0.0, 1.6);
+      vec3 c = pal(t) * (0.30 + 0.8 * t) + vec3(0.35, 0.8, 1.0) * vPulse * 0.55;
+      gl_FragColor = vec4(c * vAlpha * uOpacity2, 1.0);
+    }
+  `;
+
+  function lineMaterial(vs, fs, half) {
+    return new THREE.ShaderMaterial({
+      uniforms: Object.assign({}, U, { uHalf: { value: half } }),
+      vertexShader: vs, fragmentShader: fs,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+  }
+
+  // 3B kafes geometrisi: üç eksen boyunca N×N çizgi
+  function buildLattice(N) {
+    const SEG = 110;
+    const lines = 3 * N * N;
+    const pos = new Float32Array(lines * (SEG + 1) * 3);
+    const cen = new Float32Array(lines * (SEG + 1));
+    const idx = new Uint32Array(lines * SEG * 2);
+    const step = (2 * GRID_HALF) / (N - 1);
+    const mid = (N - 1) / 2;
+    let v = 0, e = 0;
+    for (let axis = 0; axis < 3; axis++) {
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+          const a = -GRID_HALF + i * step, b = -GRID_HALF + j * step;
+          // eksen 0: x boyunca (a=y, b=z); eksen 1: y boyunca (a=x, b=z); eksen 2: z boyunca (a=x, b=y)
+          let central = 0;
+          if (axis === 0) central = (i === mid || j === mid) ? 1 : 0;
+          if (axis === 1) central = (j === mid) ? 1 : 0;
+          if (axis === 2) central = (j === mid) ? 1 : 0;
+          for (let k = 0; k <= SEG; k++) {
+            const t = -GRID_HALF + (2 * GRID_HALF) * (k / SEG);
+            let x, y, z;
+            if (axis === 0) { x = t; y = a; z = b; }
+            else if (axis === 1) { x = a; y = t; z = b; }
+            else { x = a; y = b; z = t; }
+            pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+            cen[v] = central;
+            if (k > 0) { idx[e++] = v - 1; idx[e++] = v; }
+            v++;
+          }
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aCentral', new THREE.BufferAttribute(cen, 1));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), GRID_HALF * 2);
+    return g;
+  }
+
+  function buildSheet(N) {
+    const SEG = 260;
+    const lines = 2 * N;
+    const pos = new Float32Array(lines * (SEG + 1) * 3);
+    const idx = new Uint32Array(lines * SEG * 2);
+    const step = (2 * SHEET_HALF) / (N - 1);
+    let v = 0, e = 0;
+    for (let axis = 0; axis < 2; axis++) {
+      for (let i = 0; i < N; i++) {
+        const a = -SHEET_HALF + i * step;
+        for (let k = 0; k <= SEG; k++) {
+          const t = -SHEET_HALF + (2 * SHEET_HALF) * (k / SEG);
+          const x = axis === 0 ? t : a, z = axis === 0 ? a : t;
+          pos[v * 3] = x; pos[v * 3 + 1] = 0; pos[v * 3 + 2] = z;
+          if (k > 0) { idx[e++] = v - 1; idx[e++] = v; }
+          v++;
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), SHEET_HALF * 2);
+    return g;
+  }
+
+  const mat3 = lineMaterial(VERT_3D, FRAG_3D, GRID_HALF);
+  const mat2 = lineMaterial(VERT_2D, FRAG_2D, SHEET_HALF);
+  let lattice = new THREE.LineSegments(buildLattice(13), mat3);
+  const sheet = new THREE.LineSegments(buildSheet(69), mat2);
+  lattice.renderOrder = 2; sheet.renderOrder = 2;
+  scene.add(lattice, sheet);
+
+  // ------------------------------------------------------------------
+  // Yıldız alanı
+  // ------------------------------------------------------------------
+  (function stars() {
+    const n = 7000, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u), R = 160 + Math.random() * 60;
+      pos[i * 3] = R * s * Math.cos(th); pos[i * 3 + 1] = R * u; pos[i * 3 + 2] = R * s * Math.sin(th);
+      const t = Math.random();
+      const c = t < 0.15 ? [1.0, 0.82, 0.62] : t < 0.35 ? [0.7, 0.8, 1.0] : [0.95, 0.96, 1.0];
+      const b = 0.35 + Math.pow(Math.random(), 4) * 0.9;
+      col[i * 3] = c[0] * b; col[i * 3 + 1] = c[1] * b; col[i * 3 + 2] = c[2] * b;
+      size[i] = 0.6 + Math.pow(Math.random(), 6) * 3.2;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uPR: { value: renderer.getPixelRatio() } },
+      vertexShader: `
+        attribute float size; attribute vec3 color; varying vec3 vC; uniform float uPR;
+        void main(){ vC = color; gl_PointSize = size * uPR; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec3 vC;
+        void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(d)); gl_FragColor = vec4(vC * a, 1.0); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    scene.add(new THREE.Points(g, m));
+  })();
+
+  // ------------------------------------------------------------------
+  // Dünya, atmosfer, bulutlar, Ay
+  // ------------------------------------------------------------------
+  const earthGroup = new THREE.Group();
+  scene.add(earthGroup);
+  const tex = makeEarthTextures();
+  const earth = new THREE.Mesh(
+    new THREE.SphereGeometry(R_EARTH, 128, 96),
+    new THREE.MeshPhongMaterial({ map: tex.tMap, specularMap: tex.tSpec, specular: new THREE.Color(0x3a5a80), shininess: 22 })
+  );
+  earth.rotation.z = 23.4 * Math.PI / 180;
+  earthGroup.add(earth);
+  const clouds = new THREE.Mesh(
+    new THREE.SphereGeometry(R_EARTH * 1.012, 128, 96),
+    new THREE.MeshLambertMaterial({ map: tex.tCloud, transparent: true, depthWrite: false })
+  );
+  clouds.rotation.z = earth.rotation.z;
+  earthGroup.add(clouds);
+
+  const atmoVS = `
+    varying vec3 vN; varying vec3 vV; varying vec3 vWN;
+    void main(){
+      vN = normalize(normalMatrix * normal);
+      vWN = normalize(mat3(modelMatrix) * normal);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }`;
+  const atmo = new THREE.Mesh(
+    new THREE.SphereGeometry(R_EARTH * 1.16, 96, 64),
+    new THREE.ShaderMaterial({
+      uniforms: { uSun: { value: sunDir } },
+      vertexShader: atmoVS,
+      fragmentShader: `
+        uniform vec3 uSun; varying vec3 vN; varying vec3 vV; varying vec3 vWN;
+        void main(){
+          float i = pow(max(0.0, 0.72 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.2);
+          float day = 0.35 + 0.65 * smoothstep(-0.35, 0.4, dot(vWN, uSun));
+          gl_FragColor = vec4(vec3(0.30, 0.62, 1.0) * i * 1.6 * day, 1.0);
+        }`,
+      side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    })
+  );
+  earthGroup.add(atmo);
+  const rimGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(R_EARTH * 1.02, 96, 64),
+    new THREE.ShaderMaterial({
+      uniforms: { uSun: { value: sunDir } },
+      vertexShader: atmoVS,
+      fragmentShader: `
+        uniform vec3 uSun; varying vec3 vN; varying vec3 vV; varying vec3 vWN;
+        void main(){
+          float fr = pow(1.0 - max(0.0, dot(vN, vV)), 3.5);
+          float day = 0.25 + 0.75 * smoothstep(-0.3, 0.5, dot(vWN, uSun));
+          gl_FragColor = vec4(vec3(0.38, 0.70, 1.0) * fr * 1.0 * day, 1.0);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    })
+  );
+  earthGroup.add(rimGlow);
+
+  const moon = new THREE.Mesh(
+    new THREE.SphereGeometry(R_MOON, 64, 48),
+    new THREE.MeshPhongMaterial({ map: makeMoonTexture(), shininess: 2, specular: new THREE.Color(0x111111) })
+  );
+  scene.add(moon);
+
+  // Ay'ın yörünge halkası (ince)
+  const orbitRing = (function () {
+    const n = 256, pts = [];
+    for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * MOON_ORBIT, 0, Math.sin(a) * MOON_ORBIT)); }
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0x8fb6ff, transparent: true, opacity: 0.12, depthWrite: false }));
+    scene.add(l); return l;
+  })();
+
+  // Işıltı sprite'ı (çarpma, cisim başları)
+  const glowTex = (function () {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  function glowSprite(color, scale) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    s.scale.setScalar(scale); return s;
+  }
+
+  // ------------------------------------------------------------------
+  // Durum
+  // ------------------------------------------------------------------
+  const state = {
+    mode: '3d',
+    mass: 1,
+    speed: 1,
+    sheetMix: 0,       // 2B izdüşüm karışımı (0 = gerçek 3B konum, 1 = levha üstü)
+    op3: 1, op2: 0,
+    moonAngle: 0.6,
+    moonOn: true, moonW: 1,
+    formT: 1000,
+    waveAmp0: 0,
+    earthScale: 1, earthScaleT: 1,
+    probes: [], flashes: []
+  };
+
+  function massAtJS(r) {
+    const f = 1 - sstep(U.uForm.value - 2, U.uForm.value, r);
+    return U.uMOld.value + (U.uMNew.value - U.uMOld.value) * f;
+  }
+  function rippleJS(r) { const x = r - U.uForm.value; return U.uWave.value * Math.exp(-x * x / 1.8) * Math.sin(x * 3); }
+  function sheetY(x, z) {
+    const r = Math.hypot(x, z);
+    let y = SHEET_FAR - SHEET_D * massAtJS(r) / Math.sqrt(r * r + SHEET_A * SHEET_A) + rippleJS(r) * 0.55;
+    const p1 = U.uP1.value, r1 = Math.hypot(x - p1.x, z - p1.z);
+    y -= U.uM1.value * MOON_SHEET_D / Math.sqrt(r1 * r1 + MOON_SHEET_A * MOON_SHEET_A) * MOON_SHEET_A;
+    if (r < R_EARTH) y = Math.min(y, -Math.sqrt(R_EARTH * R_EARTH - r * r) - 0.05);
+    return y;
+  }
+
+  // ------------------------------------------------------------------
+  // Yerçekiminin oluşumu / kütle değişimi: bükülme ışık hızında yayılır
+  // ------------------------------------------------------------------
+  function startPropagation(fromMass, toMass) {
+    U.uMOld.value = fromMass;
+    U.uMNew.value = toMass;
+    state.formT = 0;
+    U.uForm.value = 0;
+    state.waveAmp0 = Math.min(0.9, Math.abs(toMass - fromMass) * 0.55);
+  }
+  function playFormation() {
+    state.earthScale = 0.02; state.earthScaleT = 1;
+    startPropagation(0, state.mass);
+    showStatus('Kütle belirdi · bükülme ışık hızında dışa yayılıyor', 5200);
+  }
+
+  // ------------------------------------------------------------------
+  // Test cisimleri: uydular ve ışık ışınları (geodezikler)
+  // ------------------------------------------------------------------
+  const TRAIL = 420;
+  function addProbe(kind) {
+    const planar = state.mode === '2d';
+    const pos = new THREE.Vector3(), vel = new THREE.Vector3();
+    let color;
+    if (kind === 'sat') {
+      const r = 5 + Math.random() * 5.5;
+      const phi = Math.random() * Math.PI * 2;
+      const n = planar ? new THREE.Vector3(0, 1, 0)
+        : new THREE.Vector3((Math.random() - 0.5) * 0.9, 1, (Math.random() - 0.5) * 0.9).normalize();
+      const e1 = new THREE.Vector3(1, 0, 0).cross(n).normalize();
+      const e2 = n.clone().cross(e1).normalize();
+      pos.copy(e1).multiplyScalar(Math.cos(phi) * r).addScaledVector(e2, Math.sin(phi) * r);
+      const tang = n.clone().cross(pos).normalize();
+      const vc = Math.sqrt(GM_PER_MASS * Math.max(state.mass, 0.05) / r);
+      const f = [0.55, 0.85, 0.95, 1.0, 1.08, 1.18][Math.floor(Math.random() * 6)];
+      vel.copy(tang).multiplyScalar(vc * f);
+      color = new THREE.Color().setHSL(0.52 + Math.random() * 0.1, 0.9, 0.68);
+    } else {
+      const b = (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * 3.5);
+      const phi = Math.random() * Math.PI * 2;
+      const dir = new THREE.Vector3(Math.cos(phi), 0, Math.sin(phi));
+      const side = new THREE.Vector3(-dir.z, 0, dir.x);
+      const lift = planar ? 0 : (Math.random() - 0.5) * 2.5;
+      pos.copy(dir).multiplyScalar(-24).addScaledVector(side, b); pos.y = lift;
+      vel.copy(dir).multiplyScalar(LIGHT_SPEED);
+      color = new THREE.Color(1.0, 0.86, 0.55);
+    }
+    const trailPos = new Float32Array(TRAIL * 3);
+    const rp = renderPos(pos, new THREE.Vector3());
+    for (let i = 0; i < TRAIL; i++) { trailPos[i * 3] = rp.x; trailPos[i * 3 + 1] = rp.y; trailPos[i * 3 + 2] = rp.z; }
+    const trailA = new Float32Array(TRAIL);
+    for (let i = 0; i < TRAIL; i++) trailA[i] = i / (TRAIL - 1);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+    g.setAttribute('aT', new THREE.BufferAttribute(trailA, 1));
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uC: { value: color }, uFade: { value: 1 } },
+      vertexShader: `attribute float aT; varying float vT; void main(){ vT = aT; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec3 uC; uniform float uFade; varying float vT; void main(){ gl_FragColor = vec4(uC * pow(vT, 1.6) * uFade, 1.0); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    const line = new THREE.Line(g, m);
+    line.frustumCulled = false;
+    const head = glowSprite(color, kind === 'sat' ? 0.9 : 0.75);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(kind === 'sat' ? 0.09 : 0.06, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    head.add(core); core.scale.setScalar(1 / head.scale.x);
+    scene.add(line, head);
+    state.probes.push({ kind, pos, vel, line, head, trailPos, alive: true, fade: 1, planar, age: 0 });
+    if (state.probes.length > 14) killProbe(state.probes[0], true);
+    updateCount();
+  }
+  function killProbe(p, immediate) {
+    p.alive = false;
+    if (immediate) { p.fade = 0; }
+  }
+  function disposeProbe(p) {
+    scene.remove(p.line, p.head);
+    p.line.geometry.dispose(); p.line.material.dispose(); p.head.material.dispose();
+  }
+  function flash(at, color) {
+    const s = glowSprite(color, 0.3); s.position.copy(at); scene.add(s);
+    state.flashes.push({ s, t: 0 });
+  }
+  function renderPos(phys, out) {
+    out.copy(phys);
+    if (state.sheetMix > 0.001) {
+      const ys = sheetY(phys.x, phys.z) + 0.14;
+      out.y = phys.y + (ys - phys.y) * state.sheetMix;
+    }
+    return out;
+  }
+  const tmpA = new THREE.Vector3(), tmpR = new THREE.Vector3();
+  function stepProbe(p, dt) {
+    const GM = GM_PER_MASS * state.mass;
+    const sub = 6, h = dt / sub;
+    for (let s = 0; s < sub; s++) {
+      const r2 = p.pos.lengthSq(), r = Math.sqrt(r2);
+      tmpA.copy(p.pos).multiplyScalar(-GM / (r2 * r));
+      if (state.moonOn) {
+        tmpR.copy(p.pos).sub(moon.position);
+        const q2 = tmpR.lengthSq() + 0.05, q = Math.sqrt(q2);
+        tmpA.addScaledVector(tmpR, -GM_PER_MASS * 0.0123 * 4 / (q2 * q));
+      }
+      if (p.kind === 'light') {
+        // ışık: yalnızca dik bileşen, genel görelilikte 2 kat
+        const vhat = tmpR.copy(p.vel).normalize();
+        tmpA.addScaledVector(vhat, -tmpA.dot(vhat)).multiplyScalar(2);
+        p.vel.addScaledVector(tmpA, h).setLength(LIGHT_SPEED);
+      } else {
+        p.vel.addScaledVector(tmpA, h);
+      }
+      p.pos.addScaledVector(p.vel, h);
+      const rr = p.pos.length();
+      if (rr < R_EARTH * 1.02) {
+        p.pos.setLength(R_EARTH * 1.02);
+        flash(renderPos(p.pos, new THREE.Vector3()), p.kind === 'light' ? 0xffd28a : 0xff9a50);
+        killProbe(p); break;
+      }
+      if (state.moonOn && p.pos.distanceTo(moon.position) < R_MOON * 1.05) {
+        flash(p.pos.clone(), 0xffc890); killProbe(p); break;
+      }
+      if (rr > 38) { killProbe(p); break; }
+    }
+  }
+
+  function updateCount() {
+    document.getElementById('rN').textContent = String(state.probes.filter(p => p.alive).length);
+  }
+
+  // ------------------------------------------------------------------
+  // Arayüz
+  // ------------------------------------------------------------------
+  const $ = id => document.getElementById(id);
+  const statusEl = $('status'), statusText = $('statusText');
+  let statusTimer = 0;
+  function showStatus(text, ms) {
+    statusText.textContent = text; statusEl.style.opacity = '1';
+    clearTimeout(statusTimer); statusTimer = setTimeout(() => { statusEl.style.opacity = '0'; }, ms || 3000);
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    const msg = {
+      '3d': '3B: uzay her yönden Dünya\'ya doğru bükülüyor',
+      '2d': '2B: alışık olduğumuz lastik levha kesiti',
+      'both': 'İkisi birlikte: levha, 3B hacmin yalnızca bir dilimi'
+    };
+    showStatus(msg[mode], 3200);
+  }
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  function updateReadout() {
+    const m = state.mass;
+    $('massOut').textContent = m.toFixed(2) + ' × Dünya';
+    $('rG').textContent = (9.81 * m).toFixed(2) + ' m/s²';
+    $('rV').textContent = (11.19 * Math.sqrt(m)).toFixed(2) + ' km/s';
+    $('rT').textContent = (21.9 * m).toFixed(1) + ' ms / yıl';
+  }
+  $('mass').addEventListener('input', e => {
+    const m = parseFloat(e.target.value);
+    if (state.formT * WAVE_SPEED > 45) startPropagation(U.uMNew.value, m);
+    else { U.uMNew.value = m; }
+    state.mass = m;
+    updateReadout();
+  });
+  $('density').addEventListener('input', e => {
+    const N = DENSITIES[parseInt(e.target.value, 10)];
+    $('densityOut').textContent = N + '³';
+    scene.remove(lattice); lattice.geometry.dispose();
+    lattice = new THREE.LineSegments(buildLattice(N), mat3); lattice.renderOrder = 2;
+    scene.add(lattice);
+  });
+  $('speed').addEventListener('input', e => {
+    state.speed = parseFloat(e.target.value);
+    $('speedOut').textContent = state.speed.toFixed(1) + '×';
+  });
+  $('tMoon').addEventListener('change', e => { state.moonOn = e.target.checked; });
+  $('tFlow').addEventListener('change', e => { U.uFlow.value = e.target.checked ? 1 : 0; });
+  $('tSlice').addEventListener('change', e => { U.uSlice.value = e.target.checked ? 1 : 0; });
+  $('tRotate').addEventListener('change', e => { controls.autoRotate = e.target.checked; });
+  if (reduceMotion) { $('tRotate').checked = false; $('tFlow').checked = false; U.uFlow.value = 0; }
+  $('bForm').addEventListener('click', playFormation);
+  $('bSat').addEventListener('click', () => { addProbe('sat'); showStatus('Uydu, bükülmüş uzayda en düz yolu izliyor', 2600); });
+  $('bLight').addEventListener('click', () => { addProbe('light'); addProbe('light'); addProbe('light'); showStatus('Işık bile Dünya\'nın yanından geçerken sapar', 2600); });
+  const panel = $('panel'), fab = $('fab');
+  fab.addEventListener('click', () => {
+    const c = panel.classList.toggle('collapsed');
+    fab.setAttribute('aria-expanded', String(!c));
+    fab.textContent = c ? 'Kontroller' : 'Gizle';
+  });
+  if (window.matchMedia('(max-width: 640px)').matches) { panel.classList.add('collapsed'); fab.setAttribute('aria-expanded', 'false'); }
+
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h);
+  });
+
+  // ------------------------------------------------------------------
+  // Döngü
+  // ------------------------------------------------------------------
+  const clock = new THREE.Clock();
+  const approach = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
+  const easeOutBack = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+  let growT = 1;
+
+  function frame() {
+    const rawDt = Math.min(clock.getDelta(), 0.05);
+    const dt = rawDt * state.speed;
+    U.uTime.value += dt;
+
+    // Görünüm geçişleri
+    const t3 = state.mode === '2d' ? 0 : state.mode === 'both' ? 0.55 : 1;
+    const t2 = state.mode === '3d' ? 0 : 1;
+    state.op3 = approach(state.op3, t3, 4, rawDt);
+    state.op2 = approach(state.op2, t2, 4, rawDt);
+    state.sheetMix = approach(state.sheetMix, state.mode === '2d' ? 1 : 0, 4, rawDt);
+    U.uOpacity3.value = state.op3; U.uOpacity2.value = state.op2;
+    lattice.visible = state.op3 > 0.01; sheet.visible = state.op2 > 0.01;
+
+    // Bükülme dalgası yayılımı
+    state.formT += dt;
+    U.uForm.value = Math.min(state.formT * WAVE_SPEED, 1000);
+    U.uWave.value = state.waveAmp0 * Math.exp(-U.uForm.value / 26);
+    if (U.uForm.value > 60) { U.uMOld.value = U.uMNew.value; }
+
+    // Dünya büyümesi (oluşum animasyonu)
+    if (state.earthScale < 1) {
+      growT = Math.min(1, (growT >= 1 ? 0 : growT) + rawDt / 0.9);
+      state.earthScale = Math.max(0.02, easeOutBack(growT));
+      if (growT >= 1) { state.earthScale = 1; }
+    } else { growT = 1; }
+    earthGroup.scale.setScalar(state.earthScale);
+
+    earth.rotation.y += dt * 0.08;
+    clouds.rotation.y += dt * 0.095;
+
+    // Ay
+    state.moonAngle += dt * (Math.PI * 2 / 42);
+    state.moonW = approach(state.moonW, state.moonOn ? 1 : 0, 5, rawDt);
+    U.uM1.value = state.moonW;
+    const mx = Math.cos(state.moonAngle) * MOON_ORBIT, mz = Math.sin(state.moonAngle) * MOON_ORBIT;
+    U.uP1.value.set(mx, 0, mz);
+    const my3 = 0, my2 = sheetY(mx, mz) + R_MOON + 0.02;
+    moon.position.set(mx, my3 + (my2 - my3) * state.sheetMix, mz);
+    moon.rotation.y = -state.moonAngle + Math.PI;
+    moon.visible = state.moonW > 0.02;
+    moon.scale.setScalar(Math.max(0.001, state.moonW));
+    orbitRing.material.opacity = 0.12 * state.moonW * (1 - state.sheetMix * 0.6);
+
+    // Test cisimleri
+    for (let i = state.probes.length - 1; i >= 0; i--) {
+      const p = state.probes[i];
+      if (p.alive) {
+        stepProbe(p, dt);
+        p.age += dt;
+        if (p.kind === 'light' && p.age > 5) killProbe(p);
+      } else {
+        p.fade -= rawDt * 0.8;
+      }
+      const tp = p.trailPos;
+      if (p.alive && dt > 0) {
+        tp.copyWithin(0, 3);
+        const rp = renderPos(p.pos, tmpR);
+        tp[(TRAIL - 1) * 3] = rp.x; tp[(TRAIL - 1) * 3 + 1] = rp.y; tp[(TRAIL - 1) * 3 + 2] = rp.z;
+        p.line.geometry.attributes.position.needsUpdate = true;
+        p.head.position.copy(rp);
+      }
+      p.line.material.uniforms.uFade.value = Math.max(0, p.fade);
+      p.head.material.opacity = p.alive ? 1 : 0;
+      if (p.fade <= 0) { disposeProbe(p); state.probes.splice(i, 1); updateCount(); }
+    }
+    for (let i = state.flashes.length - 1; i >= 0; i--) {
+      const f = state.flashes[i]; f.t += rawDt;
+      f.s.scale.setScalar(0.3 + f.t * 3.5);
+      f.s.material.opacity = Math.max(0, 1 - f.t / 0.9);
+      if (f.t > 0.9) { scene.remove(f.s); f.s.material.dispose(); state.flashes.splice(i, 1); }
+    }
+
+    controls.update();
+    composer.render();
+    requestAnimationFrame(frame);
+  }
+
+  updateReadout();
+  const loading = $('loading');
+  loading.style.opacity = '0';
+  setTimeout(() => loading.remove(), 700);
+  requestAnimationFrame(frame);
+  setTimeout(() => {
+    playFormation();
+    setTimeout(() => addProbe('sat'), 1800);
+    setTimeout(() => addProbe('sat'), 2600);
+  }, 500);
+})();
+</script>
+</body>
+</html>
